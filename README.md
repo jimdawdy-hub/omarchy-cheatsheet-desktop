@@ -17,6 +17,7 @@ omarchy theme bg set "$HOME/.config/omarchy/backgrounds/ethereal/ethereal-keybin
 Press **Super+K** to see your current shortcuts. The wallpaper reflects an Omarchy 4.0 alpha setup.
 
 ## Customize
+The easiest way to customize is tell your AI Agent what you want changed: use a different them, pick different keybindings, etc.
 
 Edit the shortcut rows in `render.py`. To rebuild, install Python 3, ImageMagick, librsvg, Noto Sans, and JetBrainsMono Nerd Font. The script uses the Cosmic background from your Omarchy installation.
 
