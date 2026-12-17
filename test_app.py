@@ -10,6 +10,18 @@ from render import BLOCKS, SIZES, build, custom_block
 
 
 class WallpaperTest(unittest.TestCase):
+    def test_tokyo_night_avoids_starship_launch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            theme = Path(tmp) / "tokyo-night"
+            folder = theme / "backgrounds"
+            folder.mkdir(parents=True)
+            launch = folder / "0-liftoff.webp"
+            launch.touch()
+            self.assertEqual(app.stock_image(theme), launch)
+            road = folder / "1-winding-road.webp"
+            road.touch()
+            self.assertEqual(app.stock_image(theme), road)
+
     def test_header(self):
         svg = "\n".join(build(app.THEMES / "ethereal", "1280x800", list(BLOCKS.items())))
         self.assertEqual(svg.count("Super-K All Keys"), 1)

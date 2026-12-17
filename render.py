@@ -205,7 +205,11 @@ IMAGE_TYPES = {".webp", ".jpg", ".jpeg", ".png", ".avif", ".bmp", ".jxl"}
 
 
 def stock_image(theme):
-    images = sorted(p for p in (theme / "backgrounds").glob("*")
+    folder = theme / "backgrounds"
+    # Tokyo Night's first image repeats Starship's launch scene.
+    if theme.name == "tokyo-night" and (folder / "1-winding-road.webp").is_file():
+        return folder / "1-winding-road.webp"
+    images = sorted(p for p in folder.glob("*")
                     if p.suffix.lower() in IMAGE_TYPES)
     if not images:
         raise ValueError(f"No stock background found for {theme.name}.")

@@ -26,7 +26,7 @@ Press **Super+Shift+K** to edit the wallpaper. The installer appends one shortcu
 
 ![Omarchy Keys editor](editor.png)
 
-1. Choose a theme for the colors and a resolution. Check **Current desktop image** to use your own still wallpaper, or leave it unchecked for the theme’s first stock background. If an Omarchy Keys wallpaper is active, the editor reuses its original image to avoid duplicate text. Keep that image in place.
+1. Choose a theme for the colors and a resolution. Check **Current desktop image** to use your own still wallpaper, or leave it unchecked for the theme’s stock background. Tokyo Night uses Winding Road when available so it looks distinct from Starship. If an Omarchy Keys wallpaper is active, the editor reuses its original image to avoid duplicate text. Keep that image in place.
 2. Select any of the 15 blocks. For a custom-only wallpaper, click **None**.
 3. Click a **Keys** field. Click **Super**, **Shift ⇧**, and **Alt ⌥**, then type `~` to enter `SUP ⇧ ⌥ ~`. You can also click **Ctrl** or any arrow. Type the description in **Action**. These labels only change the wallpaper.
 4. Scroll for up to eight rows. Clear both fields to remove a row. Each row fits up to 13 characters for keys and 22 for the action, subject to available width.
