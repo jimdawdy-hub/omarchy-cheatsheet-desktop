@@ -26,15 +26,13 @@ Press **Super+Shift+K** to edit the wallpaper. The installer appends one shortcu
 
 ![Omarchy Keys editor](editor.png)
 
-1. Choose an installed theme and resolution. The editor uses the first still background in that theme.
-2. Select any of the 15 blocks. To make a custom-only wallpaper, click **None**.
-3. Optionally add a title and up to eight lines in the form `Keys | Action`. Each line allows up to 13 characters for keys and 22 for the action, subject to available width. These labels appear on the wallpaper only.
-4. Click **Preview** to check the layout. **Save & Apply** remembers your choices and sets the wallpaper without switching the system theme.
+1. Choose a theme for the colors and a resolution. Check **Current desktop image** to use your own still wallpaper, or leave it unchecked for the theme’s first stock background. If an Omarchy Keys wallpaper is active, the editor reuses its original image to avoid duplicate text. Keep that image in place.
+2. Select any of the 15 blocks. For a custom-only wallpaper, click **None**.
+3. Click a **Keys** field. Click **Super**, **Shift ⇧**, and **Alt ⌥**, then type `~` to enter `SUP ⇧ ⌥ ~`. You can also click **Ctrl** or any arrow. Type the description in **Action**. These labels only change the wallpaper.
+4. Scroll for up to eight rows. Clear both fields to remove a row. Each row fits up to 13 characters for keys and 22 for the action, subject to available width.
+5. Click **Preview** to check the layout. **Save & Apply** remembers your choices and sets the wallpaper without switching the system theme.
 
-```text
-SUP ⇧ K | Edit wallpaper
-SUP ⇧ R | SSH
-```
+To update an existing installation, close the editor, run `git pull --ff-only` in the repository, then rerun `./install.sh`. The editor reads custom rows saved by the previous version.
 
 The editor saves settings in `~/.config/omarchy-keys/settings.json` and replaces its own `omarchy-keys.png` in the selected theme’s user backgrounds folder. To uninstall, remove the **Customize Omarchy Keys** line from `bindings.lua`, the launcher in `~/.local/bin` and the `~/.local/share/omarchy-keys` directory. You can keep the wallpapers and settings.
 

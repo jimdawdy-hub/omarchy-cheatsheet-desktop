@@ -164,15 +164,14 @@ COLUMNS = [
 BLOCKS = dict(block for column in COLUMNS for block in column)
 
 
-def custom_block(title, text):
+def custom_block(title, entries):
     rows = []
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        keys, _, action = line.partition("|")
+    for keys, action in entries:
         keys, action = keys.strip(), action.strip()
+        if not keys and not action:
+            continue
         if not keys or not action or len(keys) > 13 or len(action) > 22:
-            raise ValueError("Use Keys | Action with up to 13 and 22 characters respectively.")
+            raise ValueError("Fill in both keys (up to 13 characters) and action (up to 22).")
         rows.append((keys, action))
     if len(rows) > 8 or len(title.strip()) > 22:
         raise ValueError("Use up to 8 rows and a title of at most 22 characters.")
@@ -202,20 +201,31 @@ def card(x, y, title, rows):
         yield svg_text(x + 106, row_y + 11, label, "action")
 
 
-def build(theme, size, blocks):
+IMAGE_TYPES = {".webp", ".jpg", ".jpeg", ".png", ".avif", ".bmp", ".jxl"}
+
+
+def stock_image(theme):
+    images = sorted(p for p in (theme / "backgrounds").glob("*")
+                    if p.suffix.lower() in IMAGE_TYPES)
+    if not images:
+        raise ValueError(f"No stock background found for {theme.name}.")
+    return images[0]
+
+
+def build(theme, size, blocks, source=None):
     if not blocks:
         raise ValueError("Select at least one block or add custom shortcuts.")
     colors = tomllib.loads((theme / "colors.toml").read_text())
     bg, fg, accent = (colors[k] for k in ("background", "foreground", "accent"))
     ink = mix(fg, "#000000" if colors["mode"] == "light" else "#ffffff", .24)
     highlight = mix(accent, ink, .55)
-    stock = sorted(p for p in (theme / "backgrounds").glob("*")
-                   if p.suffix.lower() in (".webp", ".jpg", ".jpeg", ".png"))
-    if not stock:
-        raise ValueError(f"No stock background found for {theme.name}.")
+    if source is None:
+        source = stock_image(theme)
+    if not source.is_file() or source.suffix.lower() not in IMAGE_TYPES:
+        raise ValueError("Choose a still desktop image or turn off Current desktop image.")
     width, height = SIZES[size]
     background = subprocess.check_output([
-        "magick", str(stock[0]) + "[0]", "-resize", size + "^",
+        "magick", str(source) + "[0]", "-auto-orient", "-resize", size + "^",
         "-gravity", "center", "-extent", size, "-quality", "94", "jpeg:-",
     ])
     cols = (len(blocks) + 2) // 3
@@ -252,8 +262,8 @@ def build(theme, size, blocks):
     yield '</g></svg>'
 
 
-def render(output, theme, size, blocks):
-    svg = "\n".join(build(theme, size, blocks)).encode()
+def render(output, theme, size, blocks, source=None):
+    svg = "\n".join(build(theme, size, blocks, source)).encode()
     if output.suffix == ".svg":
         output.write_bytes(svg)
         return
