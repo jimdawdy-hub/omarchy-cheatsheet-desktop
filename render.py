@@ -2,9 +2,12 @@ from base64 import b64encode
 from html import escape
 from pathlib import Path
 import subprocess
-import sys
+import argparse
+import tomllib
 
-STOCK = Path("/usr/share/omarchy/themes/ethereal/backgrounds/1-cosmic.webp")
+THEMES = Path("/usr/share/omarchy/themes")
+SIZES = {"1280x800": (1280, 800), "2560x1440": (2560, 1440), "3840x2160": (3840, 2160)}
+
 COLUMNS = [
     [
         ("Launch", [
@@ -19,7 +22,6 @@ COLUMNS = [
         ]),
         ("Menus", [
             ("SUP Space", "Omarchy menu"),
-            ("SUP K", "All keybindings"),
             ("SUP Esc", "System menu"),
             ("SUP ^ T", "Themes"),
             ("SUP ^ Space", "Wallpapers"),
@@ -158,53 +160,114 @@ COLUMNS = [
     ],
 ]
 
+
+BLOCKS = dict(block for column in COLUMNS for block in column)
+
+
+def custom_block(title, text):
+    rows = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        keys, _, action = line.partition("|")
+        keys, action = keys.strip(), action.strip()
+        if not keys or not action or len(keys) > 13 or len(action) > 22:
+            raise ValueError("Use Keys | Action with up to 13 and 22 characters respectively.")
+        rows.append((keys, action))
+    if len(rows) > 8 or len(title.strip()) > 22:
+        raise ValueError("Use up to 8 rows and a title of at most 22 characters.")
+    return (title.strip() or "Custom", rows) if rows else None
+
+
+def mix(a, b, weight):
+    def rgb(color):
+        return bytes.fromhex(color.removeprefix("#"))
+    return "#" + bytes(round(x * (1 - weight) + y * weight)
+                       for x, y in zip(rgb(a), rgb(b))).hex()
+
+
 def svg_text(x, y, value, style, anchor="start"):
     return f'<text x="{x}" y="{y}" class="{style}" text-anchor="{anchor}">{escape(value)}</text>'
 
+
 def card(x, y, title, rows):
-    card_height = 37 + 20 * len(rows)
-    color = "#192440" if title in {"Window groups", "Move & resize windows"} else "#111831"
-    yield f'<rect x="{x}" y="{y}" width="232" height="{card_height}" rx="8" fill="{color}" fill-opacity=".90" stroke="#6477ad" stroke-opacity=".38"/>'
+    height = 37 + 20 * len(rows)
+    yield f'<rect x="{x}" y="{y}" width="232" height="{height}" rx="8" class="card"/>'
     yield svg_text(x + 10, y + 20, title.upper(), "section")
-    yield f'<path d="M{x + 9} {y + 28}h214" stroke="#8494c9" stroke-opacity=".23"/>'
+    yield f'<path d="M{x + 9} {y + 28}h214" class="line"/>'
     for index, (keys, label) in enumerate(rows):
         row_y = y + 35 + index * 20
-        yield f'<rect x="{x + 9}" y="{row_y}" width="90" height="15" rx="3" fill="#222f51" stroke="#5b6f9c" stroke-opacity=".53"/>'
+        yield f'<rect x="{x + 9}" y="{row_y}" width="90" height="15" rx="3" class="cap"/>'
         yield svg_text(x + 14, row_y + 11, keys, "key")
         yield svg_text(x + 106, row_y + 11, label, "action")
 
-def build():
+
+def build(theme, size, blocks):
+    if not blocks:
+        raise ValueError("Select at least one block or add custom shortcuts.")
+    colors = tomllib.loads((theme / "colors.toml").read_text())
+    bg, fg, accent = (colors[k] for k in ("background", "foreground", "accent"))
+    ink = mix(fg, "#000000" if colors["mode"] == "light" else "#ffffff", .24)
+    highlight = mix(accent, ink, .55)
+    stock = sorted(p for p in (theme / "backgrounds").glob("*")
+                   if p.suffix.lower() in (".webp", ".jpg", ".jpeg", ".png"))
+    if not stock:
+        raise ValueError(f"No stock background found for {theme.name}.")
+    width, height = SIZES[size]
     background = subprocess.check_output([
-        "magick", str(STOCK), "-resize", "1280x800^",
-        "-gravity", "center", "-extent", "1280x800", "-quality", "88", "jpeg:-",
+        "magick", str(stock[0]) + "[0]", "-resize", size + "^",
+        "-gravity", "center", "-extent", size, "-quality", "94", "jpeg:-",
     ])
-    yield '''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="800" viewBox="0 0 1280 800">
+    cols = (len(blocks) + 2) // 3
+    rows = (len(blocks) + cols - 1) // cols
+    scale = min(height / 800, width / max(1280, 244 * cols + 60))
+    center = width / scale / 2
+    top = height / scale / 2 - 400
+    yield f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
     <title>Omarchy Keys</title>
     <style>
-      .title { font: 800 21px "Noto Sans"; letter-spacing: 4px; fill: #ffd0aa; }
-      .legend { font: 12px "JetBrainsMono Nerd Font"; fill: #b8c7e5; letter-spacing: .5px; }
-      .section { font: 750 11px "Noto Sans"; fill: #c6cffd; letter-spacing: 1.15px; }
-      .key { font: 650 10px "JetBrainsMono Nerd Font"; fill: #e1e7ff; }
-      .action { font: 11px "Noto Sans"; fill: #e3d9db; }
-    </style>
-    <defs>
-      <linearGradient id="shade" x2="0" y2="1">
-        <stop stop-color="#060a18" stop-opacity=".73"/>
-        <stop offset=".65" stop-color="#060a18" stop-opacity=".57"/>
-        <stop offset="1" stop-color="#060a18" stop-opacity=".78"/>
-      </linearGradient>
-    </defs>'''
+      .title {{ font: 800 21px "Noto Sans"; letter-spacing: 4px; fill: {ink}; }}
+      .hint {{ font: bold 12px "JetBrainsMono Nerd Font"; fill: {ink}; }}
+      .legend {{ font: 12px "JetBrainsMono Nerd Font"; fill: {ink}; letter-spacing: .5px; }}
+      .section {{ font: bold 11px "Noto Sans"; fill: {highlight}; letter-spacing: 1px; }}
+      .key {{ font: bold 10px "JetBrainsMono Nerd Font"; fill: {ink}; }}
+      .action {{ font: 11px "Noto Sans"; fill: {ink}; }}
+      .card {{ fill: {bg}; fill-opacity: .92; stroke: {highlight}; stroke-opacity: .35; }}
+      .line {{ stroke: {highlight}; stroke-opacity: .28; }}
+      .cap {{ fill: {mix(bg, accent, .17)}; stroke: {highlight}; stroke-opacity: .36; }}
+    </style>'''
     encoded = b64encode(background).decode("ascii")
-    yield f'<image width="1280" height="800" xlink:href="data:image/jpeg;base64,{encoded}"/>'
-    yield '<rect width="1280" height="800" fill="url(#shade)"/>'
-    yield svg_text(506, 59, "SUP = SUPER    ⇧ = SHIFT", "legend", "end")
-    yield svg_text(640, 61, "OMARCHY KEYS", "title", "middle")
-    yield svg_text(774, 59, "^ = CTRL    ⌥ = ALT", "legend")
-    for column_index, column in enumerate(COLUMNS):
-        x = 36 + column_index * 244
-        for y, (title, rows) in zip((80, 292, 515), column):
-            yield from card(x, y, title, rows)
-    yield '</svg>'
+    yield f'<image width="{width}" height="{height}" xlink:href="data:image/jpeg;base64,{encoded}"/>'
+    yield f'<rect width="100%" height="100%" fill="{bg}" opacity=".62"/>'
+    yield f'<g transform="scale({scale}) translate({center} {top})">'
+    yield svg_text(-134, 54, "SUP = SUPER    ⇧ = SHIFT", "legend", "end")
+    yield svg_text(0, 49, "OMARCHY KEYS", "title", "middle")
+    yield svg_text(0, 68, "Super-K All Keys", "hint", "middle")
+    yield svg_text(134, 54, "^ = CTRL    ⌥ = ALT", "legend")
+    for i, (title, entries) in enumerate(blocks):
+        col, row = divmod(i, rows)
+        x = 244 * (col - cols / 2) + 6
+        y = 83 + (3 - rows) * 108 + row * 216
+        yield from card(x, y, title, entries)
+    yield '</g></svg>'
+
+
+def render(output, theme, size, blocks):
+    svg = "\n".join(build(theme, size, blocks)).encode()
+    if output.suffix == ".svg":
+        output.write_bytes(svg)
+        return
+    png = subprocess.check_output(["rsvg-convert"], input=svg)
+    if output.suffix == ".webp":
+        png = subprocess.check_output(["magick", "png:-", "-quality", "94", "webp:-"], input=png)
+    output.write_bytes(png)
+
 
 if __name__ == "__main__":
-    Path(sys.argv[1]).write_text("\n".join(build()) + "\n", encoding="utf-8")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--theme", default="ethereal")
+    parser.add_argument("--themes", type=Path, default=THEMES)
+    parser.add_argument("--size", choices=SIZES, default="1280x800")
+    args = parser.parse_args()
+    render(args.output, args.themes / args.theme, args.size, list(BLOCKS.items()))
